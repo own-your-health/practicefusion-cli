@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-twSizAFZkw4r0QPulj8gz+PN+by4oFQ7sIMVb1InRfg='; base-uri 'none'; form-action 'none'">
+    <title>practicefusion: Privacy</title>
+    <style>
+      body { font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; color: #1f2328; background: #fff; }
+      main { max-width: 42rem; margin: 3rem auto; padding: 0 1.25rem 3rem; }
+      h1 { font-size: 1.5rem; margin: 0 0 0.25rem; }
+      h2 { font-size: 1.125rem; margin: 1.75rem 0 0.5rem; }
+      code { font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; }
+      a { color: #0969da; }
+      @media (prefers-color-scheme: dark) { body { color: #e6edf3; background: #0d1117; } a { color: #4493f8; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>practicefusion: Privacy</h1>
+      <p>Effective 2 December 2026. This is practicefusion's data usage and privacy policy. practicefusion runs on your own computer. There is no practicefusion server, account or company between you and Practice Fusion.</p>
+      <h2>What it reads</h2>
+      <p>Only the records of the patient signed in to Patient Fusion: the health records and clinical documents Practice Fusion's patient API shares with apps the patient links, from the practices that patient uses.</p>
+      <h2>What it changes</h2>
+      <p>Nothing. practicefusion never writes to Practice Fusion or to a practice.</p>
+      <h2>Where your records go</h2>
+      <p>Only to the computer practicefusion runs on: shown in its output, or handed to a program or file you name there. practicefusion sends them to no other server, including its developers'. It sells and shares nothing, and has no advertising, analytics, tracking or crash reports.</p>
+      <h2>What it keeps on your computer</h2>
+      <ul>
+        <li>Your sign-ins (access and refresh tokens), encrypted on your computer with one key held in the operating system's keychain.</li>
+        <li>Your profiles and the labels you chose for them, with no record contents, in practicefusion's config file.</li>
+      </ul>
+      <h2>Who else sees anything</h2>
+      <ul>
+        <li>Practice Fusion and your practice see your sign-in and each request practicefusion makes, as for any app you link to Patient Fusion.</li>
+        <li>GitHub hosts this page and the sign-in page. At the end of a sign-in your browser opens <code>https://own-your-health.github.io/practicefusion-cli/callback</code>, which passes Practice Fusion's one-time sign-in code to practicefusion on your computer. GitHub's servers may log that address with the code in it. The code can be redeemed only once, and only with a secret that never leaves your computer. No record passes through GitHub. These pages keep nothing and send nothing.</li>
+        <li>practicefusion's developers receive nothing: no records, no sign-ins, no usage data.</li>
+      </ul>
+      <h2>Ending access and deleting data</h2>
+      <p>Signing out with practicefusion deletes the stored sign-in. Files practicefusion saved stay where you saved them until you delete them.</p>
+      <h2>Changes and questions</h2>
+      <p>This page may change. The current version is always at this address, and every earlier version is in the repository's history. Ask questions in the repository's <a href="https://github.com/own-your-health/practicefusion-cli/issues">issues</a>, and never put health information in an issue.</p>
+    </main>
+  </body>
+</html>
