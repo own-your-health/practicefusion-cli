@@ -18,11 +18,11 @@ name = "practicefusion"
 path = "src/main.rs"
 
 [dependencies]
-pk-cli-core = { git = "https://github.com/piekstra/cli-common", tag = "v0.39.1", features = ["reqwest"] }
-pk-cli-config = { git = "https://github.com/piekstra/cli-common", tag = "v0.39.1" }
-pk-cli-selfupdate = { git = "https://github.com/piekstra/cli-common", tag = "v0.39.1" }
-pk-cli-documents = { git = "https://github.com/piekstra/cli-common", tag = "v0.39.1" }
-pk-med-records = { git = "https://github.com/own-your-health/medical-common", tag = "v0.6.13" }
+pk-cli-core = { git = "https://github.com/piekstra/cli-common", tag = "v0.56.0", features = ["reqwest"] }
+pk-cli-config = { git = "https://github.com/piekstra/cli-common", tag = "v0.56.0" }
+pk-cli-selfupdate = { git = "https://github.com/piekstra/cli-common", tag = "v0.56.0" }
+pk-cli-documents = { git = "https://github.com/piekstra/cli-common", tag = "v0.56.0" }
+pk-med-records = { git = "https://github.com/own-your-health/medical-common", tag = "v0.6.19" }
 clap = { version = "4", features = ["derive", "env"] }
 clap_complete = "4"
 serde = { version = "1", features = ["derive"] }
