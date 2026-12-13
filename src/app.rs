@@ -1,14 +1,14 @@
 //! The commands.
 
-use clap::parser::ValueSource;
-use clap::{ArgMatches, CommandFactory, FromArgMatches};
-use pk_cli_config::profile::{ProfileName, Profiles};
+use clap::{CommandFactory, Parser};
+use pk_cli_config::profile::command::{run_without_adopt, update_in, Change, ProfileHost};
+use pk_cli_config::profile::leftovers::{Leftover, Leftovers, LeftoversArgs};
+use pk_cli_config::profile::Profiles;
 use pk_cli_config::ConfigStore;
 use pk_cli_core::info::{AuthInfo, CliInfo};
 use pk_cli_core::{output, CliError};
 use pk_cli_selfupdate::Updater;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 
 use crate::cli::*;
 
@@ -24,31 +24,8 @@ pub struct Config {
     pub profiles: Profiles,
 }
 
-/// Which flags came from the command line rather than the environment.
-#[derive(Debug, Default, Clone, Copy)]
-pub struct Given {
-    pub profile_flag: bool,
-}
-
-impl Given {
-    pub fn of(matches: &ArgMatches) -> Given {
-        let mut m = Some(matches);
-        let mut profile_flag = false;
-        while let Some(level) = m {
-            if level.try_get_raw("profile").ok().flatten().is_some()
-                && level.value_source("profile") == Some(ValueSource::CommandLine)
-            {
-                profile_flag = true;
-            }
-            m = level.subcommand().map(|(_, sub)| sub);
-        }
-        Given { profile_flag }
-    }
-}
-
 struct Ctx<'a> {
     cli: &'a Cli,
-    given: Given,
     store: ConfigStore,
 }
 
@@ -57,24 +34,36 @@ impl Ctx<'_> {
         self.cli.common.json
     }
 
-    fn note(&self, msg: &str) {
-        if !self.cli.common.quiet {
-            eprintln!("{msg}");
-        }
-    }
-
     fn config(&self) -> Result<Config, CliError> {
         self.store.load()
     }
+}
 
-    /// For a command that needs no sign-in: `--profile` on its command line
-    /// is exit 2, and `PRACTICEFUSION_PROFILE` is not read.
-    fn no_profile(&self, command: &str) -> Result<(), CliError> {
-        if self.given.profile_flag {
-            return Err(CliError::Usage(format!(
-                "`{BIN} {command}` needs no sign-in and takes no --profile"
-            )));
-        }
+/// What cli-common's `profiles` commands ask of practicefusion. Nothing is kept
+/// for a profile yet but its config entry.
+struct Host<'a>(&'a Ctx<'a>);
+
+impl ProfileHost for Host<'_> {
+    type Help = Help;
+    fn bin(&self) -> &str {
+        BIN
+    }
+    fn load(&self) -> Result<Profiles, CliError> {
+        Ok(self.0.config()?.profiles)
+    }
+    fn save(&self, profiles: &Profiles) -> Result<(), CliError> {
+        self.update(&mut |now| {
+            *now = profiles.clone();
+            Ok(())
+        })
+    }
+    fn update(&self, change: Change<'_>) -> Result<(), CliError> {
+        update_in(&self.0.store, |c: &mut Config| &mut c.profiles, change)
+    }
+    fn leftovers(&self, _: &LeftoversArgs, _: &mut Leftovers) -> Result<(), CliError> {
+        Ok(())
+    }
+    fn remove_leftover(&self, _: &Leftover) -> Result<(), CliError> {
         Ok(())
     }
 }
@@ -88,43 +77,40 @@ pub fn main() {
     unsafe {
         libc::signal(libc::SIGPIPE, libc::SIG_DFL);
     }
-    let matches = Cli::command().get_matches();
-    let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|e| e.exit());
-    let given = Given::of(&matches);
-    if let Err(e) = run(&cli, given) {
+    let cli = Cli::parse();
+    if let Err(e) = run(&cli) {
         std::process::exit(output::fail(&e, cli.common.json));
     }
 }
 
 /// One command.
-pub fn run(cli: &Cli, given: Given) -> Result<(), CliError> {
+pub fn run(cli: &Cli) -> Result<(), CliError> {
+    // No command uses a sign-in yet: each refuses `--profile`.
+    let command = match &cli.command {
+        Command::Profiles(_) => "profiles",
+        Command::SelfUpdate(_) => "self-update",
+        Command::Completions { .. } => "completions",
+        Command::Info => "info",
+    };
+    pk_med_records::refuse_profile(cli.profile.profile.as_deref(), BIN, command)?;
     let ctx = Ctx {
         cli,
-        given,
         store: ConfigStore::new(BIN).with_override(cli.config.clone()),
     };
     match &cli.command {
-        Command::Profiles(cmd) => {
-            ctx.no_profile("profiles")?;
-            profiles_cmd(&ctx, cmd)
+        Command::Profiles(ProfilesCmd::Shared(cmd)) => run_without_adopt(cmd, &Host(&ctx), &cli.common),
+        Command::SelfUpdate(args) => Updater {
+            repo: REPO.into(),
+            binary: BIN.into(),
+            target: env!("BUILD_TARGET").into(),
+            current: env!("CARGO_PKG_VERSION").into(),
         }
-        Command::SelfUpdate(args) => {
-            ctx.no_profile("self-update")?;
-            Updater {
-                repo: REPO.into(),
-                binary: BIN.into(),
-                target: env!("BUILD_TARGET").into(),
-                current: env!("CARGO_PKG_VERSION").into(),
-            }
-            .run(args, ctx.json(), cli.common.quiet)
-        }
+        .run(args, ctx.json(), cli.common.quiet),
         Command::Completions { shell } => {
-            ctx.no_profile("completions")?;
             clap_complete::generate(*shell, &mut Cli::command(), BIN, &mut std::io::stdout());
             Ok(())
         }
         Command::Info => {
-            ctx.no_profile("info")?;
             let info = CliInfo::new(
                 BIN,
                 env!("CARGO_PKG_VERSION"),
@@ -139,67 +125,6 @@ pub fn run(cli: &Cli, given: Given) -> Result<(), CliError> {
             .with_profiles(PROFILES)
             .with_build(pk_cli_core::build_info!());
             output::json(&serde_json::to_value(&info).expect("CliInfo serializes"));
-            Ok(())
-        }
-    }
-}
-
-fn profiles_cmd(ctx: &Ctx, cmd: &ProfilesCmd) -> Result<(), CliError> {
-    match cmd {
-        ProfilesCmd::List => {
-            let cfg = ctx.config()?;
-            let list = cfg.profiles.list();
-            if ctx.json() {
-                output::json(&serde_json::to_value(&list).unwrap_or_default());
-            } else if list.profiles.is_empty() {
-                ctx.note(&format!(
-                    "no profiles: `{BIN} profiles add <NAME>`, one per Patient Fusion account"
-                ));
-            } else {
-                for p in &list.profiles {
-                    println!("{}", p.name);
-                }
-            }
-            Ok(())
-        }
-        ProfilesCmd::Add { name } => {
-            let name = ProfileName::parse(name)?;
-            let mut cfg = ctx.config()?;
-            let added = cfg.profiles.add(name.clone());
-            if added {
-                ctx.store.save(&cfg)?;
-            }
-            output::emit(
-                ctx.json(),
-                "profile-add",
-                json!({ "profile": name.as_str(), "added": added }),
-                |_| {
-                    ctx.note(&if added {
-                        format!("added profile {name}")
-                    } else {
-                        format!("profile {name} is already configured")
-                    })
-                },
-            );
-            Ok(())
-        }
-        ProfilesCmd::Remove { name, force } => {
-            let name = ProfileName::parse(name)?;
-            pk_cli_core::confirm::require_confirmable(*force, ctx.cli.common.interactive(), "remove a profile")?;
-            let mut cfg = ctx.config()?;
-            if !cfg.profiles.contains(&name) {
-                return Err(CliError::NotFound(format!("no profile `{name}`"))
-                    .with_remedy(format!("`{BIN} profiles list` shows the configured ones")));
-            }
-            pk_cli_core::confirm::confirm(*force, &format!("Remove profile {name}?"))?;
-            cfg.profiles.remove(&name);
-            ctx.store.save(&cfg)?;
-            output::emit(
-                ctx.json(),
-                "profile-remove",
-                json!({ "profile": name.as_str() }),
-                |_| ctx.note(&format!("removed profile {name}")),
-            );
             Ok(())
         }
     }

@@ -32,7 +32,6 @@ impl T {
         c.env("XDG_CONFIG_HOME", self.dir.join("config"))
             .env("XDG_DATA_HOME", self.dir.join("data"))
             .env("HOME", self.dir.join("home"))
-            .env_remove("PRACTICEFUSION_PROFILE")
             .arg("--config")
             .arg(self.dir.join("config.json"));
         c
@@ -60,6 +59,8 @@ fn every_command_has_help() {
         &["profiles", "list"],
         &["profiles", "add"],
         &["profiles", "remove"],
+        &["profiles", "rename"],
+        &["profiles", "leftovers"],
         &["self-update"],
         &["completions"],
         &["info"],
@@ -121,18 +122,30 @@ fn profiles_are_added_listed_and_removed() {
     assert_eq!(v["schema"], "profile-list/v1");
     let (code, v) = t.json(&["profiles", "add", "adult1"]);
     assert_eq!(code, 0);
-    assert_eq!(v["added"], true);
-    let (_, v) = t.json(&["profiles", "add", "adult1"]);
-    assert_eq!(v["added"], false);
+    assert_eq!(v["schema"], "profile-change/v1");
+    assert_eq!(v["action"], "added");
+    let (code, _) = t.json(&["profiles", "add", "adult1"]);
+    assert_eq!(code, 2, "adding a configured profile");
     let (_, v) = t.json(&["profiles", "list"]);
     assert!(v.to_string().contains("\"adult1\""), "{v}");
     // Removing asks, and without a terminal needs --force.
     t.cmd().args(["profiles", "remove", "adult1"]).assert().code(6);
     let (code, v) = t.json(&["profiles", "remove", "adult1", "--force"]);
     assert_eq!(code, 0);
-    assert_eq!(v["schema"], "profile-remove/v1");
+    assert_eq!(v["schema"], "profile-change/v1");
     t.cmd()
         .args(["profiles", "remove", "adult1", "--force"])
         .assert()
-        .code(4);
+        .code(2);
+    // A rename moves the entry, and nothing picks a profile from the environment.
+    t.json(&["profiles", "add", "adult2"]);
+    let (code, _) = t.json(&["profiles", "rename", "adult2", "home"]);
+    assert_eq!(code, 0);
+    let (_, v) = t.json(&["profiles", "list"]);
+    assert!(v.to_string().contains("\"home\""), "{v}");
+    t.cmd()
+        .env("PRACTICEFUSION_PROFILE", "home")
+        .args(["profiles", "list"])
+        .assert()
+        .success();
 }

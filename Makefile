@@ -48,16 +48,16 @@ dev:
 # Offline smoke test: no network and never the real keychain. Nothing reads
 # the keychain yet; the config goes to a fresh folder in target/.
 SMOKE_DIR := $(CURDIR)/target/smoke-$(shell date +%s)
-HERMETIC = XDG_DATA_HOME=$(SMOKE_DIR)/data XDG_CONFIG_HOME=$(SMOKE_DIR)/config
+HERMETIC = HOME=$(SMOKE_DIR)/home XDG_DATA_HOME=$(SMOKE_DIR)/data XDG_CONFIG_HOME=$(SMOKE_DIR)/config
 smoke: build
 	@./target/debug/$(BIN) --version >/dev/null
-	@env -u PRACTICEFUSION_PROFILE ./target/debug/$(BIN) info >/dev/null
-	@env -u PRACTICEFUSION_PROFILE ./target/debug/$(BIN) completions bash >/dev/null
+	@./target/debug/$(BIN) info >/dev/null
+	@./target/debug/$(BIN) completions bash >/dev/null
 	@$(HERMETIC) ./target/debug/$(BIN) -q profiles add smoke >/dev/null
 	@$(HERMETIC) ./target/debug/$(BIN) profiles list --json | grep -q '"smoke"' \
 		|| { echo "smoke: an added profile is not listed"; exit 1; }
 	@$(HERMETIC) ./target/debug/$(BIN) -q profiles remove smoke --force >/dev/null
-	@for c in "profiles list" "profiles add" "profiles remove" info completions self-update; do \
+	@for c in "profiles list" "profiles add" "profiles rename" "profiles remove" "profiles leftovers" info completions self-update; do \
 		./target/debug/$(BIN) $$c --help >/dev/null || exit 1; done
 	@echo "smoke ok"
 

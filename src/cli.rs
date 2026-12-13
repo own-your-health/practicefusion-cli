@@ -4,13 +4,21 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 use clap_complete::Shell;
+use pk_cli_config::profile::command::ProfilesWithoutAdopt;
+use pk_cli_config::profile::{FlagHelp, ProfileFlag};
 use pk_cli_core::CommonArgs;
 use pk_cli_selfupdate::SelfUpdateArgs;
 
 pub const BIN: &str = "practicefusion";
 
-/// The environment's fallback for --profile.
-pub const PROFILE_ENV: &str = "PRACTICEFUSION_PROFILE";
+/// What `--profile`'s help says.
+pub struct Help;
+
+impl FlagHelp for Help {
+    const ABOUT: &'static str = "The login to use, one per Patient Fusion account. No command uses a sign-in yet, so \
+         every one refuses it. There is no default.";
+    const SIGN_IN: &'static str = "profiles add <NAME>";
+}
 
 /// Practice Fusion's patient portal (Patient Fusion): a patient's own
 /// records as health-records/v1 for a records store. Read-only; unofficial,
@@ -26,10 +34,8 @@ pub struct Cli {
     #[arg(long, global = true, value_name = "PATH")]
     pub config: Option<PathBuf>,
 
-    /// The login to use: a profile added with `practicefusion profiles add
-    /// <NAME>`. There is no default profile.
-    #[arg(long, global = true, env = PROFILE_ENV, value_name = "NAME")]
-    pub profile: Option<String>,
+    #[command(flatten)]
+    pub profile: ProfileFlag<Help>,
 
     #[command(subcommand)]
     pub command: Command,
@@ -37,7 +43,8 @@ pub struct Cli {
 
 #[derive(Subcommand, Debug)]
 pub enum Command {
-    /// The logins: one profile per Patient Fusion account (profile-list/v1).
+    /// The logins, one per Patient Fusion account: list, add, rename and
+    /// remove them (profile-list/v1, profile-change/v1).
     #[command(subcommand)]
     Profiles(ProfilesCmd),
     /// Update to the latest release from GitHub.
@@ -50,18 +57,6 @@ pub enum Command {
 
 #[derive(Subcommand, Debug)]
 pub enum ProfilesCmd {
-    /// The configured profiles, by name (profile-list/v1).
-    #[command(visible_alias = "ls")]
-    List,
-    /// Add a profile: 1 to 32 lowercase letters, digits, `-` or `_`,
-    /// starting with a letter or a digit (profile-add/v1).
-    Add { name: String },
-    /// Remove a profile (profile-remove/v1). Asks first; without a terminal
-    /// it needs --force (exit 6).
-    Remove {
-        name: String,
-        /// Do not ask.
-        #[arg(long)]
-        force: bool,
-    },
+    #[command(flatten)]
+    Shared(ProfilesWithoutAdopt),
 }

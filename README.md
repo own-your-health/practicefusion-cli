@@ -30,18 +30,19 @@ practicefusion profiles remove me --force
 practicefusion info --json
 ```
 
-Every command that reads the portal will take `--profile <NAME>` (or
-`PRACTICEFUSION_PROFILE`). There is no default profile, and a lone profile
-is never picked. `profiles`, `info`, `self-update` and `completions` take
+Every command that reads the portal will take `--profile <NAME>`. There is no
+default profile, no variable or setting picks one, and a lone profile is never
+picked. `profiles`, `info`, `self-update` and `completions` take
 no `--profile`; given one, they are exit 2.
 
 | Command | Output schema |
 | --- | --- |
-| `profiles list` / `add` / `remove` | `profile-list/v1` / `profile-add/v1` / `profile-remove/v1` |
+| `profiles list` / `add` / `rename` / `remove` / `leftovers` | `profile-list/v1` / `profile-change/v1` / `profile-leftovers/v1` |
 | `info` | `cli-info/v1`: profiles `health-records/v1` and `documents/v1`, capability `login-profiles` |
 
-Exit codes: 0 ok, 2 usage, 4 not found (a profile that is not configured),
-6 `profiles remove` without a terminal to ask on and without `--force`.
+Exit codes: 0 ok, 2 usage (a profile that is not configured, or one added
+twice, among them), 6 `profiles remove` without a terminal to ask on and
+without `--force`.
 
 ## The sign-in page
 
