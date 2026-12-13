@@ -112,6 +112,7 @@ fn usage_errors_are_exit_2_with_the_error_document() {
         .args(["completions", "bash", "--profile", "adult1"])
         .assert()
         .code(2);
+    t.cmd().args(["self-update", "--profile", "x"]).assert().code(2);
 }
 
 #[test]
@@ -143,6 +144,16 @@ fn profiles_are_added_listed_and_removed() {
     assert_eq!(code, 0);
     let (_, v) = t.json(&["profiles", "list"]);
     assert!(v.to_string().contains("\"home\""), "{v}");
+    assert!(!v.to_string().contains("\"adult2\""), "the old name stays: {v}");
+    // Onto a name that is there, and from one that is not: exit 2.
+    t.json(&["profiles", "add", "adult3"]);
+    assert_eq!(t.json(&["profiles", "rename", "home", "adult3"]).0, 2);
+    assert_eq!(t.json(&["profiles", "rename", "adult9", "adult8"]).0, 2);
+    // Nothing is kept for a profile but its entry: no leftovers.
+    let (code, v) = t.json(&["profiles", "leftovers"]);
+    assert_eq!(code, 0);
+    assert_eq!(v["schema"], "profile-leftovers/v1");
+    assert_eq!(v["leftovers"], serde_json::json!([]), "{v}");
     t.cmd()
         .env("PRACTICEFUSION_PROFILE", "home")
         .args(["profiles", "list"])
